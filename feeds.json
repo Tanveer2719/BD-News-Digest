@@ -1,0 +1,12 @@
+{
+ "The Guardian": {"region": "West", "url": "https://www.theguardian.com/world/bangladesh/rss"},
+ "BBC": {"region": "West", "url": "https://feeds.bbci.co.uk/news/world/asia/rss.xml"},
+ "The Diplomat": {"region": "West/Asia", "url": "https://thediplomat.com/feed/"},
+ "Al Jazeera": {"region": "Middle East", "url": "https://www.aljazeera.com/xml/rss/all.xml"},
+ "Middle East Monitor": {"region": "Middle East", "url": "https://www.middleeastmonitor.com/feed/"},
+ "Dawn": {"region": "South Asia", "url": "https://www.dawn.com/feeds/world"},
+ "The Hindu": {"region": "South Asia", "url": "https://www.thehindu.com/news/international/feeder/default.rss"},
+ "Indian Express": {"region": "South Asia", "url": "https://indianexpress.com/section/world/feed/"},
+ "Asia Times": {"region": "East Asia", "url": "https://asiatimes.com/feed/"},
+ "SCMP": {"region": "East Asia", "url": "https://www.scmp.com/rss/3/feed"}
+}

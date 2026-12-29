@@ -1,0 +1,4 @@
+feedparser>=6
+requests>=2.32
+trafilatura>=2
+gspread>=6

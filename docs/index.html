@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bangladesh, as seen from outside</title>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f7f9f8;--ink:#10241d;--soft:#51665e;--line:#c9d5d0;--accent:#b3202c;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1a16;--ink:#e4eeea;--soft:#9db1a9;--line:#2c413a;--accent:#ff7a83}}
+body{margin:0 auto;max-width:44rem;padding:1.5rem 1rem;background:var(--bg);color:var(--ink);font:1.05rem/1.6 Newsreader,Georgia,serif}
+h1{font-size:2.2rem;line-height:1.1;margin:0 0 1rem}
+h2{font-size:1.35rem;line-height:1.25;margin:.2rem 0}
+a{color:inherit}
+.bars button{display:flex;gap:.6rem;align-items:center;width:100%;background:none;border:0;color:inherit;font:inherit;padding:.1rem 0;cursor:pointer;text-align:left}
+.bars span:first-child{width:11rem}
+.bars i{height:.6rem;background:var(--ink)}
+.bars button[aria-pressed=true]{color:var(--accent)}
+.bars button[aria-pressed=true] i{background:var(--accent)}
+input{width:100%;box-sizing:border-box;margin:1rem 0;padding:.5rem;font:inherit;background:none;color:inherit;border:1px solid var(--line)}
+article{border-top:1px solid var(--line);padding:1.2rem 0}
+small{color:var(--soft)}
+</style>
+<h1>Bangladesh, as seen from outside</h1>
+<p><small>Stories in the last 30 days by outlet. Select one to filter. Summaries are AI-written; check the original.</small></p>
+<div class="bars" id="bars"></div>
+<input id="q" type="search" placeholder="Search headlines and summaries" aria-label="Search">
+<main id="list">Loading stories…</main>
+<script>
+let all=[],pick="";
+const $=id=>document.getElementById(id);
+const el=(t,text,p)=>{const n=document.createElement(t);n.textContent=text;p&&p.append(n);return n};
+function draw(){
+  const since=new Date(Date.now()-30*864e5).toISOString().slice(0,10),n={};
+  all.forEach(r=>{n[r.source]??=0;if(r.published>=since)n[r.source]++});
+  const max=Math.max(1,...Object.values(n));
+  $("bars").replaceChildren(...Object.entries(n).sort((a,b)=>b[1]-a[1]).map(([s,c])=>{
+    const b=el("button","");b.setAttribute("aria-pressed",s===pick);
+    el("span",s,b);el("i","",b).style.width=c/max*50+"%";el("span",c,b);
+    b.onclick=()=>{pick=pick===s?"":s;draw()};return b}));
+  const q=$("q").value.toLowerCase();
+  const hits=all.filter(r=>(!pick||r.source===pick)&&(r.title+r.summary.join(" ")).toLowerCase().includes(q));
+  $("list").replaceChildren(...hits.map(r=>{
+    const a=el("article","");
+    el("small",`${r.source}, ${r.published}${r.basis==="teaser"?" (from feed teaser only)":""}`,a);
+    const link=el("a",r.title,el("h2","",a));
+    if(/^https?:/.test(r.link))link.href=r.link;
+    const u=el("ul","",a);r.summary.forEach(s=>el("li",s,u));return a}));
+  if(!hits.length)$("list").textContent="No stories match.";
+}
+$("q").oninput=draw;
+fetch("data.json",{cache:"no-store"}).then(r=>r.json()).then(d=>{all=d;draw()})
+  .catch(()=>$("list").textContent="No data yet. Run the Daily digest workflow once.");
+</script>
