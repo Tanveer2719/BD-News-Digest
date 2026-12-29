@@ -7,7 +7,7 @@ MODEL = os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite"
 UA = {"User-Agent": "bd-news-digest/1.0 (personal research reader)"}
 KEYWORDS = re.compile(r"\b(bangladesh\w*|dhaka|chittagong|chattogram|sylhet|cox[’']s bazar|rohingyas?|yunus|hasina|tarique rahman)\b", re.I)
 COLS = ["link", "status", "title", "published", "source", "region", "basis", "summary", "json"]
-MAX_NEW = 40
+MAX_NEW = 3
 
 def clean_url(u):
     p = urlsplit(u)
