@@ -11,43 +11,56 @@ body{margin:0 auto;max-width:44rem;padding:1.5rem 1rem;background:var(--bg);colo
 h1{font-size:2.2rem;line-height:1.1;margin:0 0 1rem}
 h2{font-size:1.35rem;line-height:1.25;margin:.2rem 0}
 a{color:inherit}
-.bars button{display:flex;gap:.6rem;align-items:center;width:100%;background:none;border:0;color:inherit;font:inherit;padding:.1rem 0;cursor:pointer;text-align:left}
-.bars span:first-child{width:11rem}
-.bars i{height:.6rem;background:var(--ink)}
-.bars button[aria-pressed=true]{color:var(--accent)}
-.bars button[aria-pressed=true] i{background:var(--accent)}
-input{width:100%;box-sizing:border-box;margin:1rem 0;padding:.5rem;font:inherit;background:none;color:inherit;border:1px solid var(--line)}
+.filters{display:flex;flex-wrap:wrap;gap:.75rem;margin:1rem 0}
+.filters label{display:flex;flex-direction:column;flex:1 1 12rem;font-size:.9rem;color:var(--soft)}
+select,input{box-sizing:border-box;width:100%;min-height:2.6rem;padding:.4rem .5rem;font:inherit;font-size:1rem;background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 article{border-top:1px solid var(--line);padding:1.2rem 0}
 small{color:var(--soft)}
 </style>
 <h1>Bangladesh, as seen from outside</h1>
-<p><small>Stories in the last 30 days by outlet. Select one to filter. Summaries are AI-written; check the original.</small></p>
-<div class="bars" id="bars"></div>
-<input id="q" type="search" placeholder="Search headlines and summaries" aria-label="Search">
+<p><small>Summaries are AI-written; check the original.</small></p>
+<div class="filters">
+  <label>Newspaper<select id="paper"><option value="">All newspapers</option></select></label>
+  <label>Period<select id="days">
+    <option value="1">Today</option>
+    <option value="7">Last 7 days</option>
+    <option value="15">Last 15 days</option>
+    <option value="30">Last 30 days</option>
+  </select></label>
+  <label>Search<input id="q" type="search" placeholder="Headlines and summaries"></label>
+</div>
+<p id="status" role="status"></p>
 <main id="list">Loading stories…</main>
 <script>
-let all=[],pick="";
+let all=[];
 const $=id=>document.getElementById(id);
 const el=(t,text,p)=>{const n=document.createElement(t);n.textContent=text;p&&p.append(n);return n};
+// Dates are YYYY-MM-DD in Dhaka time, whatever the reader's own time zone is.
+const dhaka=ago=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Dhaka",year:"numeric",month:"2-digit",day:"2-digit"}).format(Date.now()-ago*864e5);
 function draw(){
-  const since=new Date(Date.now()-30*864e5).toISOString().slice(0,10),n={};
-  all.forEach(r=>{n[r.source]??=0;if(r.published>=since)n[r.source]++});
-  const max=Math.max(1,...Object.values(n));
-  $("bars").replaceChildren(...Object.entries(n).sort((a,b)=>b[1]-a[1]).map(([s,c])=>{
-    const b=el("button","");b.setAttribute("aria-pressed",s===pick);
-    el("span",s,b);el("i","",b).style.width=c/max*50+"%";el("span",c,b);
-    b.onclick=()=>{pick=pick===s?"":s;draw()};return b}));
-  const q=$("q").value.toLowerCase();
-  const hits=all.filter(r=>(!pick||r.source===pick)&&(r.title+r.summary.join(" ")).toLowerCase().includes(q));
+  const days=+$("days").value,paper=$("paper").value,q=$("q").value.trim().toLowerCase();
+  let since=dhaka(days-1),note="";
+  let inPeriod=all.filter(r=>r.published>=since);
+  if(days===1&&!inPeriod.length&&all.length){
+    const latest=all.reduce((m,r)=>r.published>m?r.published:m,"");
+    inPeriod=all.filter(r=>r.published===latest);
+    note=`Nothing published today has been collected yet. Showing the latest stories, from ${latest}. `;
+  }
+  const hits=inPeriod.filter(r=>(!paper||r.source===paper)&&(r.title+" "+r.summary.join(" ")).toLowerCase().includes(q));
+  $("status").textContent=note+`${hits.length} ${hits.length===1?"story":"stories"}`;
   $("list").replaceChildren(...hits.map(r=>{
     const a=el("article","");
     el("small",`${r.source}, ${r.published}${r.basis==="teaser"?" (from feed teaser only)":""}`,a);
     const link=el("a",r.title,el("h2","",a));
     if(/^https?:/.test(r.link))link.href=r.link;
     const u=el("ul","",a);r.summary.forEach(s=>el("li",s,u));return a}));
-  if(!hits.length)$("list").textContent="No stories match.";
+  if(!hits.length)$("list").textContent="No stories match. Try a longer period or another newspaper.";
 }
-$("q").oninput=draw;
-fetch("data.json",{cache:"no-store"}).then(r=>r.json()).then(d=>{all=d;draw()})
-  .catch(()=>$("list").textContent="No data yet. Run the Daily digest workflow once.");
+$("paper").onchange=$("days").onchange=$("q").oninput=draw;
+fetch("data.json",{cache:"no-store"}).then(r=>r.json()).then(d=>{
+  all=d;
+  [...new Set(d.map(r=>r.source))].sort().forEach(s=>el("option",s,$("paper")));
+  draw();
+}).catch(()=>$("list").textContent="No data yet. Run the Daily digest workflow once.");
 </script>

@@ -1,13 +1,27 @@
-import os, re, json, time, html, datetime as dt
+import os, re, json, time, html, calendar, datetime as dt
 from urllib.parse import urlsplit, urlunsplit
 from urllib.robotparser import RobotFileParser
 import feedparser, requests, trafilatura, gspread
 
 MODEL = os.getenv("GEMINI_MODEL") or "gemini-2.5-flash"
 UA = {"User-Agent": "bd-news-digest/1.0 (personal research reader)"}
-KEYWORDS = re.compile(r"\b(bangladesh\w*|dhaka|chittagong|chattogram|sylhet|cox[’']s bazar|rohingyas?|yunus|hasina|tarique rahman)\b", re.I)
+KEYWORDS = re.compile(r"\b(" + "|".join([
+    # country and people
+    r"bangladesh\w*", r"rohingyas?",
+    # places, ports and projects
+    "dhaka", "chittagong", "chattogram", "sylhet", "rajshahi", "khulna", "barisal", "barishal",
+    "rangpur", "mymensingh", "comilla", "cumilla", "gazipur", "narayanganj", "gopalganj",
+    "cox[’']s bazar", "kutupalong", "bhasan char", "benapole", "mongla", "matarbari", "payra port",
+    "rooppur", "teesta", "sundarbans?",
+    # politics
+    "yunus", "hasina", "tarique rahman", "khaleda zia", "shafiqur rahman", "nahid islam",
+    "awami league", "jamaat-e-islami", "national citizen party",
+    # business
+    "bgmea",
+]) + r")\b", re.I)
 COLS = ["link", "status", "title", "published", "source", "region", "basis", "summary", "json"]
 MAX_NEW = 40
+DHAKA = dt.timezone(dt.timedelta(hours=6))
 
 def validate_config():
     required = [
@@ -92,12 +106,22 @@ def main():
             entries = feedparser.parse(r.content).entries
         except Exception as e:
             print(f"FEED FAILED {source}: {e}"); continue
-        print(f"{source}: {len(entries)} entries")
+        stamps = [calendar.timegm(w) for x in entries if (w := x.get("published_parsed") or x.get("updated_parsed"))]
+        oldest = dt.datetime.fromtimestamp(min(stamps), DHAKA).strftime("%d %b %H:%M") if stamps else "unknown"
+        print(f"{source}: {len(entries)} entries, oldest {oldest} Dhaka")
+        matched = known = failed = 0
+        before = added
         for e in entries:
             link = clean_url(e.get("link", ""))
             teaser = html.unescape(re.sub("<[^>]+>", " ", e.get("summary", "")))
             title = e.get("title", "")
-            if added >= MAX_NEW or not link or link in seen or not KEYWORDS.search(f"{title} {teaser}"):
+            if not link or not KEYWORDS.search(f"{title} {teaser}"):
+                continue
+            matched += 1
+            if link in seen:
+                known += 1
+                continue
+            if added >= MAX_NEW:
                 continue
             body = article_text(link)
             full = len(body) > 800
@@ -105,7 +129,7 @@ def main():
                 out = summarise(title, body if full else teaser, full)
                 when = e.get("published_parsed") or e.get("updated_parsed")
                 rec = {"link": link, "status": "ok" if out["relevant"] else "skipped", "title": title,
-                       "published": time.strftime("%Y-%m-%d", when) if when else dt.date.today().isoformat(),
+                       "published": dt.datetime.fromtimestamp(calendar.timegm(when) if when else time.time(), DHAKA).date().isoformat(),
                        "source": source, "region": feed["region"],
                        "basis": "article" if full else "teaser",
                        "summary": out["bullets"] if out["relevant"] else []}
@@ -114,11 +138,14 @@ def main():
                 seen.add(link); added += 1
                 time.sleep(6)
             except Exception as err:
+                failed += 1
                 print("  skipped, will retry next run:", link, err)
+        print(f"  matched {matched}, already in sheet {known}, saved {added - before}, failed {failed}")
     records = [json.loads(x) for x in ws.col_values(len(COLS))[1:] if x]
     records = sorted((r for r in records if r["status"] == "ok"), key=lambda r: r["published"], reverse=True)
+    cutoff = (dt.datetime.now(DHAKA).date() - dt.timedelta(days=30)).isoformat()
     with open("docs/data.json", "w", encoding="utf-8") as f:
-        json.dump(records[:500], f, ensure_ascii=False)
+        json.dump([r for r in records if r["published"] >= cutoff], f, ensure_ascii=False)
     print("added", added)
 
 if __name__ == "__main__":

@@ -12,5 +12,10 @@
 - Log shows FEED FAILED or 0 entries: fix or remove that URL in feeds.json.
 - Never commit the JSON key.
 - The site and repo are public. The Sheet stays private.
+- The workflow also runs on every push to main.
+- For an exact 6:00 start, use an outside scheduler (for example cron-job.org). Set it to 06:00 Asia/Dhaka and have it send a POST to
+  `https://api.github.com/repos/Tanveer2719/BD-News-Digest/actions/workflows/digest.yml/dispatches`
+  with headers `Authorization: Bearer <token>` and `Accept: application/vnd.github+json`, and body `{"ref":"main"}`.
+  The token is a fine-grained personal access token for this repo only, with Actions: read and write. Keep it out of the repo. It expires, so renew it.
 - GitHub may delay scheduled runs, and disables them after 60 days without repo activity (re-enable in the Actions tab).
 - Change model with GEMINI_MODEL in the workflow env.
